@@ -96,6 +96,56 @@ async def test_a_string_zero_bypass_flag_reads_as_off(hass, config_entry):
     assert hass.states.get("switch.softener_bypass").state == "off"
 
 
+def _with(**properties):
+    return {**DEVICE, "properties": {**DEVICE["properties"], **properties}}
+
+
+# Measured on a GBX2, 2026-12-07; health.py has the table.
+_PERMANENT = {
+    "valve_position_1": 5,
+    "unit_status_tank_1": 6,
+    "time_rem_in_position": 4294967295,
+    "actual_state_dealer_bypass": 0,
+}
+
+
+async def test_a_permanent_bypass_reads_as_on(hass, config_entry):
+    await _setup(hass, config_entry, devices=[_with(**_PERMANENT)])
+    switch = hass.states.get("switch.softener_bypass")
+    assert switch.state == "on"
+    assert switch.attributes["mode"] == "permanent"
+    assert switch.attributes["minutes_remaining"] is None
+    assert hass.states.get("binary_sensor.softener_regenerating").state == "off"
+    assert hass.states.get("sensor.softener_regeneration_time_remaining").state == "0.0"
+
+
+async def test_a_timed_bypass_reads_as_on_with_its_minutes(hass, config_entry):
+    await _setup(
+        hass,
+        config_entry,
+        devices=[_with(**{**_PERMANENT, "time_rem_in_position": 29})],
+    )
+    switch = hass.states.get("switch.softener_bypass")
+    assert switch.state == "on"
+    assert switch.attributes["mode"] == "timed"
+    assert switch.attributes["minutes_remaining"] == 29
+    assert hass.states.get("binary_sensor.softener_regenerating").state == "off"
+    assert hass.states.get("sensor.softener_regeneration_time_remaining").state == "0.0"
+
+
+async def test_in_service_the_bypass_is_off(hass, config_entry):
+    device = _with(
+        valve_position_1=0,
+        unit_status_tank_1=1,
+        time_rem_in_position=0,
+        actual_state_dealer_bypass=0,
+    )
+    await _setup(hass, config_entry, devices=[device])
+    switch = hass.states.get("switch.softener_bypass")
+    assert switch.state == "off"
+    assert switch.attributes["mode"] is None
+
+
 async def test_regenerating_is_unknown_until_the_timer_is_reported(hass, config_entry):
     await _setup(hass, config_entry)
     assert hass.states.get("binary_sensor.softener_regenerating").state == "unknown"

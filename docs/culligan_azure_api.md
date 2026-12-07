@@ -180,6 +180,19 @@ The app's UI sends `salt.set` only at 25/50/75/100.
 
 The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. The integration models bypass as a switch plus a timed action.
 
+#### Bypass state
+
+Measured on a GBX2 (firmware V2.61), 2026-12-07. Bypass was switched from the Culligan app and the telemetry read in each state:
+
+    state                     valve_position_1  unit_status_tank_1  time_rem_in_position
+    in service                       0                  1                     0
+    permanent bypass                 5                  6            4294967295
+    30-minute timed bypass           5                  6            29, then 27 ...
+
+Nothing else changed apart from `flash_count` and `rssi`. `actual_state_dealer_bypass` stayed 0 in all three, so it does not show a bypass set from the app.
+
+`time_rem_in_position` times whichever position the valve holds: minutes left of a timed bypass, 0xFFFFFFFF (no end) through a permanent one, minutes left of a regeneration cycle. Read on its own it shows a bypass as a regeneration, so the integration reads bypass from `valve_position_1` and `unit_status_tank_1` first. A regeneration's valve position and unit status have not been captured yet.
+
 Related field names found alongside these:
 
     last_regen_date_time_tank_1 / _tank_2      next_regen_date_time

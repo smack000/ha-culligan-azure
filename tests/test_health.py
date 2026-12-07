@@ -143,3 +143,66 @@ def test_a_controller_clock_set_to_the_future_is_wrong_at_once():
     assert wrong("2030-01-01 00:00:00") is True
     assert wrong("2025-12-31 23:00:00") is False
     assert wrong("2024-01-01 00:00:00") is True
+
+
+# Bypass readings measured on a GBX2 (V2.61), 2026-12-07.
+IN_SERVICE = {
+    "valve_position_1": 0,
+    "unit_status_tank_1": 1,
+    "time_rem_in_position": 0,
+    "actual_state_dealer_bypass": 0,
+}
+PERMANENT_BYPASS = {
+    "valve_position_1": 5,
+    "unit_status_tank_1": 6,
+    "time_rem_in_position": 4294967295,
+    "actual_state_dealer_bypass": 0,
+}
+TIMED_BYPASS = {
+    "valve_position_1": 5,
+    "unit_status_tank_1": 6,
+    "time_rem_in_position": 29,
+    "actual_state_dealer_bypass": 0,
+}
+# A regeneration's valve position and unit status are not measured yet; the
+# timer reading is the GBX1's (docs/culligan_azure_api.md).
+REGENERATING = {"time_rem_in_position": 72, "actual_state_dealer_bypass": 0}
+
+
+@pytest.mark.parametrize(
+    ("datapoints", "bypassed", "mode", "minutes", "regen"),
+    [
+        (IN_SERVICE, False, None, None, 0),
+        (PERMANENT_BYPASS, True, "permanent", None, 0),
+        (TIMED_BYPASS, True, "timed", 29, 0),
+        (REGENERATING, False, None, None, 72),
+    ],
+    ids=["in_service", "permanent", "timed", "regenerating"],
+)
+def test_bypass_readings(datapoints, bypassed, mode, minutes, regen):
+    assert health.is_bypassed(datapoints) is bypassed
+    assert health.bypass_mode(datapoints) == mode
+    assert health.bypass_minutes_remaining(datapoints) == minutes
+    assert health.regen_minutes_remaining(datapoints) == regen
+
+
+def test_any_one_bypass_reading_is_enough():
+    assert health.is_bypassed({"valve_position_1": "5"}) is True
+    assert health.is_bypassed({"unit_status_tank_1": 6}) is True
+    assert health.is_bypassed({"actual_state_dealer_bypass": 1}) is True
+    assert health.is_bypassed({**IN_SERVICE, "actual_state_dealer_bypass": 1}) is True
+
+
+def test_no_bypass_reading_is_unknown():
+    assert health.is_bypassed({}) is None
+    assert health.bypass_mode({}) is None
+    assert health.regen_minutes_remaining({}) is None
+
+
+def test_a_bypass_without_a_timer_has_no_mode():
+    assert health.bypass_mode({"valve_position_1": 5}) is None
+    assert health.bypass_minutes_remaining({"valve_position_1": 5}) is None
+
+
+def test_a_timer_with_no_end_is_never_a_regeneration():
+    assert health.regen_minutes_remaining({"time_rem_in_position": 4294967295}) == 0

@@ -11,7 +11,12 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .coordinator import CulliganConfigEntry, CulliganCoordinator
 from .discovery import async_add_new_devices
 from .entity import CulliganEntity
-from .health import as_number
+from .health import (
+    as_number,
+    bypass_minutes_remaining,
+    bypass_mode,
+    is_bypassed,
+)
 
 # Reads come from the coordinator; commands go to the cloud one at a time.
 PARALLEL_UPDATES = 1
@@ -67,7 +72,8 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
       bypass.timed.on {"duration": N} -- minutes; use the set_bypass_timed service
       bypass.off {}                   -- cancels either
     This switch models permanent-on/off. Timed bypass is a service because a
-    duration cannot be expressed through a switch.
+    duration cannot be expressed through a switch. The switch reads on during
+    either kind; its attributes say which, and the minutes left of a timed one.
 
     WARNING: while bypassed the house receives UNSOFTENED water.
     """
@@ -80,11 +86,17 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        # actual_state_dealer_bypass is the closest observable bypass indicator.
-        # It was 0 throughout testing and no bypass state was captured while
-        # active, so treat a missing value as unknown rather than off.
-        v = as_number(self.datapoints, "actual_state_dealer_bypass")
-        return None if v is None else bool(v)
+        # On for a timed bypass too, though turning the switch on starts a
+        # permanent one. health.is_bypassed has the readings; unknown, not off,
+        # when the unit reports none of them.
+        return is_bypassed(self.datapoints)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "mode": bypass_mode(self.datapoints),
+            "minutes_remaining": bypass_minutes_remaining(self.datapoints),
+        }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.coordinator.async_send_and_refresh(

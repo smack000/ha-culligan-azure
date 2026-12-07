@@ -19,7 +19,7 @@ from .capabilities import Capability
 from .coordinator import CulliganConfigEntry, CulliganCoordinator
 from .discovery import async_add_capability_entities
 from .entity import CulliganEntity
-from .health import as_number
+from .health import as_number, regen_minutes_remaining
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -73,10 +73,11 @@ BINARY_SENSORS: tuple[CulliganBinaryDescription, ...] = (
     CulliganBinaryDescription(
         key="regenerating",
         translation_key="regenerating",
-        # time_rem_in_position counts down only while a cycle is running.
+        # time_rem_in_position counts down while a cycle runs, and also while a
+        # bypass runs; regen_minutes_remaining leaves the bypass out.
         # Absent means unknown, as everywhere else here, not "not running".
         value_fn=lambda dp, _h, _e: (
-            None if (v := as_number(dp, "time_rem_in_position")) is None else v > 0
+            None if (v := regen_minutes_remaining(dp)) is None else v > 0
         ),
     ),
     CulliganBinaryDescription(

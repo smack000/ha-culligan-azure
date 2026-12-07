@@ -49,6 +49,75 @@ def as_number(dp: dict[str, Any], key: str) -> float | None:
         return None
 
 
+# Bypass, measured on a GBX2 (firmware V2.61), 2026-12-07, by switching it from
+# the Culligan app and reading the telemetry each time:
+#
+#                           valve_position_1  unit_status_tank_1  time_rem_in_position
+#   in service                     0                  1                     0
+#   permanent bypass               5                  6            4294967295
+#   30-minute timed bypass         5                  6            29, then 27 ...
+#
+# actual_state_dealer_bypass stayed 0 in every state, so it does not show a bypass
+# set from the app; it is still honoured when set.
+BYPASS_VALVE_POSITION = 5
+BYPASS_UNIT_STATUS = 6
+# time_rem_in_position while a bypass has no end: all 32 bits set.
+NO_END = 0xFFFFFFFF
+
+
+def is_bypassed(dp: dict[str, Any]) -> bool | None:
+    """True while the valve is in bypass, timed or permanent.
+
+    Any one reading that says bypass is enough. None only when the unit reports
+    none of them.
+    """
+    position = as_number(dp, "valve_position_1")
+    status = as_number(dp, "unit_status_tank_1")
+    dealer = as_number(dp, "actual_state_dealer_bypass")
+    known = [
+        reading
+        for reading in (
+            None if position is None else position == BYPASS_VALVE_POSITION,
+            None if status is None else status == BYPASS_UNIT_STATUS,
+            None if dealer is None else bool(dealer),
+        )
+        if reading is not None
+    ]
+    return any(known) if known else None
+
+
+def bypass_mode(dp: dict[str, Any]) -> str | None:
+    """ "timed" or "permanent" while bypassed, else None."""
+    if not is_bypassed(dp):
+        return None
+    timer = as_number(dp, "time_rem_in_position")
+    if timer is None:
+        return None
+    return "permanent" if timer == NO_END else "timed"
+
+
+def bypass_minutes_remaining(dp: dict[str, Any]) -> float | None:
+    """Minutes left of a timed bypass; None when permanent or not bypassed."""
+    if bypass_mode(dp) != "timed":
+        return None
+    return as_number(dp, "time_rem_in_position")
+
+
+def regen_minutes_remaining(dp: dict[str, Any]) -> float | None:
+    """Minutes left of a regeneration cycle, 0 when none is running.
+
+    time_rem_in_position times whatever position the valve holds, so during a
+    bypass it counts the bypass down, or reads NO_END, and says nothing about
+    regeneration.
+    """
+    timer = as_number(dp, "time_rem_in_position")
+    if timer is None:
+        return None
+    if timer == NO_END or is_bypassed(dp):
+        return 0.0
+    return timer
+
+
 def regens_per_day(dp: dict[str, Any]) -> float | None:
     """Lifetime average regenerations per day."""
     total = as_number(dp, "total_regens_since_install")

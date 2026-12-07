@@ -24,7 +24,7 @@ Accessories are detected from the telemetry. A unit reports the same datapoints 
 | Working capacity | gal | Aqua-Sensor units only |
 | Salt level | % | What you last told the unit; it has no salt sensor |
 | Salt days remaining | d | |
-| Regeneration time remaining | min | Counts down during a cycle |
+| Regeneration time remaining | min | Counts down during a cycle; 0 otherwise, including during a bypass |
 | Days since last regeneration | d | |
 | Last regeneration | timestamp | Stamped by the controller clock |
 | Next regeneration | timestamp | Stamped by the controller clock |
@@ -57,7 +57,7 @@ Units in the table are what the softener reports. The volume, duration, flow, ti
 |---|---|---|
 | Connected | connectivity | Diagnostic |
 | Away mode | | |
-| Regenerating | | On while the position timer runs; unknown until the unit reports it |
+| Regenerating | | On while the position timer runs outside a bypass; unknown until the unit reports it |
 | Regeneration pending tonight | | |
 | Aqua-Sensor auto rinse | | Aqua-Sensor units only, diagnostic |
 | Over-regenerating | problem | Cycles more than twice as often as capacity and usage justify |
@@ -71,7 +71,7 @@ Units in the table are what the softener reports. The volume, duration, flow, ti
 | Entity | Type | What it does |
 |---|---|---|
 | Away mode | switch | Vacation mode on or off |
-| Bypass | switch | Permanent bypass on or off. While bypassed the house receives unsoftened water |
+| Bypass | switch | Turns a permanent bypass on or off. Reads on during either kind of bypass; attributes `mode` (`permanent` or `timed`) and `minutes_remaining` (timed only). While bypassed the house receives unsoftened water |
 | Salt level | number | Tell the unit how full the tank is after a refill: 0, 25, 50, 75 or 100 % |
 | Regenerate now | button | Starts a cycle immediately. Uses salt and backwash water |
 | Schedule regeneration | button | Regenerates at the next scheduled time |

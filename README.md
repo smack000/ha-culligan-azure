@@ -57,7 +57,7 @@ Reconfigure changes the password or corrects the email of the same account.
 | sensor | Fault log entries, Days since service, Hardness setting, Wi-Fi signal and others | Diagnostics; some disabled by default. |
 | binary sensor | Connected, Away mode, Regenerating, Regeneration pending tonight | Device state. |
 | binary sensor | Over-regenerating, Fault present, Resin replacement due, Service overdue, Controller clock wrong | Problems worth acting on. |
-| switch | Away mode, Bypass | Vacation mode; permanent bypass. |
+| switch | Away mode, Bypass | Vacation mode; permanent bypass. Bypass reads on during a timed bypass too, with the minutes left as an attribute. |
 | number | Salt level | Tell the unit how full the tank is after a refill (admin). |
 | button | Regenerate now, Schedule regeneration | Regenerate immediately or at the next scheduled time. |
 | button | Refresh telemetry | Asks the unit to push fresh readings. |
