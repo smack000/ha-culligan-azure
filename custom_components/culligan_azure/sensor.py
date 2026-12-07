@@ -27,7 +27,7 @@ from .capabilities import Capability
 from .coordinator import CulliganConfigEntry, CulliganCoordinator
 from .discovery import async_add_capability_entities
 from .entity import CulliganEntity
-from .health import regen_minutes_remaining
+from .health import regen_minutes_remaining, whole
 
 GALLONS = UnitOfVolume.GALLONS
 
@@ -188,7 +188,7 @@ SENSORS: tuple[CulliganSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         # Not the raw timer: it also times a bypass, and reads 4294967295
         # through a permanent one.
-        value_fn=lambda dp, _h: regen_minutes_remaining(dp),
+        value_fn=lambda dp, _h: whole(regen_minutes_remaining(dp)),
     ),
     CulliganSensorDescription(
         key="days_since_last_regen",

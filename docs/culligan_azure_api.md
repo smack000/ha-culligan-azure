@@ -55,7 +55,7 @@ The integration does the same: it holds the credentials, ignores `expiresIn`, an
     total_water_usage_since_install_tank_1 / _tank_2
     daily_usage_day_01 .. daily_usage_day_30   rolling 30-day history
     away_mode_water_use
-    time_rem_in_position                       regeneration position timer
+    time_rem_in_position                       timer for the valve's current position (regeneration or bypass)
     flow_profile_r2_minutes .. r5_minutes
     rssi                                       device wifi signal
 
@@ -167,7 +167,7 @@ A scheduled ("overnight") regeneration was triggered from the app, then an immed
     type 1 = IMMEDIATE regeneration   -> trigger code 10, starts the cycle now
     type 2 = SCHEDULED/delayed regen  -> trigger code 11
 
-`time_rem_in_position` counts minutes remaining during a cycle and is 0 when idle.
+`time_rem_in_position` counts minutes remaining during a cycle and is 0 in service. It also times a bypass; see Bypass state below.
 
 `next_regen_date_time` did not change when the scheduled regeneration was set, and the date fields read years in the past while a regeneration had completed minutes earlier:
 
@@ -178,7 +178,7 @@ These fields are stamped by the controller clock, which on that unit was 2.7 yea
 
 The app's UI sends `salt.set` only at 25/50/75/100.
 
-The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. A duration the app does not offer is accepted by the cloud and ignored by the unit: on a GBX2, `{"duration": 45}` never started, twice, while 30 and 60 started within about two minutes. `bypass.off` cancels a timed bypass as well as a permanent one. The integration models bypass as a switch plus a timed action.
+The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. A duration the app does not offer is accepted by the cloud and ignored by the unit: on a GBX2, 15, 45 (twice) and 240 never started, while 30 and 60 started within about two minutes. `bypass.off` cancels a timed bypass as well as a permanent one. The integration models bypass as a switch plus a timed action.
 
 #### Bypass state
 

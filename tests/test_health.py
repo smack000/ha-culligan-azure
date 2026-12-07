@@ -164,9 +164,17 @@ TIMED_BYPASS = {
     "time_rem_in_position": 29,
     "actual_state_dealer_bypass": 0,
 }
-# A regeneration's valve position and unit status are not measured yet; the
-# timer reading is the GBX1's (docs/culligan_azure_api.md).
-REGENERATING = {"time_rem_in_position": 72, "actual_state_dealer_bypass": 0}
+# A regeneration's valve position and unit status are not measured yet. These
+# are placeholders for "any position other than bypass", not real readings.
+REGENERATING = {
+    "valve_position_1": 2,
+    "unit_status_tank_1": 3,
+    "time_rem_in_position": 72,
+    "actual_state_dealer_bypass": 0,
+}
+# A unit reporting the timer and the dealer flag but no valve readings: the
+# timer could be a bypass or a regeneration, and the flag's 0 proves nothing.
+TIMER_ONLY = {"time_rem_in_position": 29, "actual_state_dealer_bypass": "0"}
 
 
 @pytest.mark.parametrize(
@@ -176,8 +184,9 @@ REGENERATING = {"time_rem_in_position": 72, "actual_state_dealer_bypass": 0}
         (PERMANENT_BYPASS, True, "permanent", None, 0),
         (TIMED_BYPASS, True, "timed", 29, 0),
         (REGENERATING, False, None, None, 72),
+        (TIMER_ONLY, None, None, None, None),
     ],
-    ids=["in_service", "permanent", "timed", "regenerating"],
+    ids=["in_service", "permanent", "timed", "regenerating", "timer_only"],
 )
 def test_bypass_readings(datapoints, bypassed, mode, minutes, regen):
     assert health.is_bypassed(datapoints) is bypassed
@@ -186,11 +195,26 @@ def test_bypass_readings(datapoints, bypassed, mode, minutes, regen):
     assert health.regen_minutes_remaining(datapoints) == regen
 
 
-def test_any_one_bypass_reading_is_enough():
+def test_one_valve_reading_is_enough_when_it_is_the_only_one():
     assert health.is_bypassed({"valve_position_1": "5"}) is True
     assert health.is_bypassed({"unit_status_tank_1": 6}) is True
+    assert health.is_bypassed({"valve_position_1": 0}) is False
+
+
+def test_both_valve_readings_must_agree():
+    """A regeneration step that shares one code with bypass must not read as
+    one."""
+    assert health.is_bypassed({"valve_position_1": 5, "unit_status_tank_1": 3}) is False
+    assert health.is_bypassed({"valve_position_1": 2, "unit_status_tank_1": 6}) is False
+
+
+def test_a_set_dealer_flag_is_a_bypass():
     assert health.is_bypassed({"actual_state_dealer_bypass": 1}) is True
     assert health.is_bypassed({**IN_SERVICE, "actual_state_dealer_bypass": 1}) is True
+
+
+def test_a_clear_dealer_flag_alone_proves_nothing():
+    assert health.is_bypassed({"actual_state_dealer_bypass": 0}) is None
 
 
 def test_no_bypass_reading_is_unknown():
@@ -199,9 +223,29 @@ def test_no_bypass_reading_is_unknown():
     assert health.regen_minutes_remaining({}) is None
 
 
-def test_a_bypass_without_a_timer_has_no_mode():
+def test_a_bypass_without_a_timer_has_no_mode_and_no_regeneration():
     assert health.bypass_mode({"valve_position_1": 5}) is None
     assert health.bypass_minutes_remaining({"valve_position_1": 5}) is None
+    assert health.regen_minutes_remaining({"valve_position_1": 5}) == 0
+
+
+def test_a_stopped_timer_is_no_regeneration_whatever_the_bypass_state():
+    assert health.regen_minutes_remaining({"time_rem_in_position": 0}) == 0
+
+
+@pytest.mark.parametrize("value", ["nan", "NaN", "inf", "-inf", float("nan"), 10**400])
+def test_a_non_finite_reading_is_no_reading(value):
+    assert health.as_number({"x": value}, "x") is None
+    assert (
+        health.regen_minutes_remaining({**IN_SERVICE, "time_rem_in_position": value})
+        is None
+    )
+
+
+def test_whole_numbers_read_without_a_decimal():
+    assert health.whole(29.0) == 29 and isinstance(health.whole(29.0), int)
+    assert health.whole(2.5) == 2.5
+    assert health.whole(None) is None
 
 
 def test_a_timer_with_no_end_is_never_a_regeneration():

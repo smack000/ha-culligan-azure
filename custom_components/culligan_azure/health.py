@@ -19,6 +19,7 @@ figure scales but the "actual vs expected" comparison keeps its shape.
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from typing import Any
 
@@ -41,12 +42,20 @@ def as_number(dp: dict[str, Any], key: str) -> float | None:
     v = dp.get(key)
     if isinstance(v, bool) or v is None:
         return None
-    if isinstance(v, (int, float)):
-        return float(v)
     try:
-        return float(str(v).strip())
-    except (TypeError, ValueError):
+        number = float(v) if isinstance(v, (int, float)) else float(str(v).strip())
+    except (TypeError, ValueError, OverflowError):
         return None
+    # "nan" and "inf" parse as floats but are not readings.
+    return number if math.isfinite(number) else None
+
+
+def whole(value: float | None) -> int | float | None:
+    """A whole number as an int, so a state reads "29", not "29.0", as the raw
+    datapoint used to."""
+    if value is not None and value.is_integer():
+        return int(value)
+    return value
 
 
 # Bypass, measured on a GBX2 (firmware V2.61), 2026-12-07, by switching it from
@@ -58,7 +67,9 @@ def as_number(dp: dict[str, Any], key: str) -> float | None:
 #   30-minute timed bypass         5                  6            29, then 27 ...
 #
 # actual_state_dealer_bypass stayed 0 in every state, so it does not show a bypass
-# set from the app; it is still honoured when set.
+# set from the app; it is still honoured when set, but its 0 proves nothing.
+# A regeneration's valve position and unit status have not been captured, so
+# when both are reported both must say bypass.
 BYPASS_VALVE_POSITION = 5
 BYPASS_UNIT_STATUS = 6
 # time_rem_in_position while a bypass has no end: all 32 bits set.
@@ -68,22 +79,23 @@ NO_END = 0xFFFFFFFF
 def is_bypassed(dp: dict[str, Any]) -> bool | None:
     """True while the valve is in bypass, timed or permanent.
 
-    Any one reading that says bypass is enough. None only when the unit reports
-    none of them.
+    A set dealer flag is enough. Otherwise the valve position and unit status
+    decide, and both must agree when both are reported. None when neither is
+    reported, since a dealer flag of 0 does not rule a bypass out.
     """
+    if as_number(dp, "actual_state_dealer_bypass"):
+        return True
     position = as_number(dp, "valve_position_1")
     status = as_number(dp, "unit_status_tank_1")
-    dealer = as_number(dp, "actual_state_dealer_bypass")
-    known = [
+    readings = [
         reading
         for reading in (
             None if position is None else position == BYPASS_VALVE_POSITION,
             None if status is None else status == BYPASS_UNIT_STATUS,
-            None if dealer is None else bool(dealer),
         )
         if reading is not None
     ]
-    return any(known) if known else None
+    return all(readings) if readings else None
 
 
 def bypass_mode(dp: dict[str, Any]) -> str | None:
@@ -108,13 +120,19 @@ def regen_minutes_remaining(dp: dict[str, Any]) -> float | None:
 
     time_rem_in_position times whatever position the valve holds, so during a
     bypass it counts the bypass down, or reads NO_END, and says nothing about
-    regeneration.
+    regeneration. A running timer on a unit whose bypass state is unknown could
+    be either, so it is unknown too.
     """
+    bypassed = is_bypassed(dp)
+    if bypassed:
+        return 0.0
     timer = as_number(dp, "time_rem_in_position")
     if timer is None:
         return None
-    if timer == NO_END or is_bypassed(dp):
+    if timer == NO_END:
         return 0.0
+    if timer > 0 and bypassed is None:
+        return None
     return timer
 
 

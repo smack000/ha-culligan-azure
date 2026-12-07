@@ -24,7 +24,7 @@ Accessories are detected from the telemetry. A unit reports the same datapoints 
 | Working capacity | gal | Aqua-Sensor units only |
 | Salt level | % | What you last told the unit; it has no salt sensor |
 | Salt days remaining | d | |
-| Regeneration time remaining | min | Counts down during a cycle; 0 otherwise, including during a bypass |
+| Regeneration time remaining | min | Counts down during a cycle; 0 otherwise, including during a bypass. Unknown while a timer runs on a unit that reports no valve position or unit status, since it could be timing a bypass |
 | Days since last regeneration | d | |
 | Last regeneration | timestamp | Stamped by the controller clock |
 | Next regeneration | timestamp | Stamped by the controller clock |
@@ -57,7 +57,7 @@ Units in the table are what the softener reports. The volume, duration, flow, ti
 |---|---|---|
 | Connected | connectivity | Diagnostic |
 | Away mode | | |
-| Regenerating | | On while the position timer runs outside a bypass; unknown until the unit reports it |
+| Regenerating | | On while the position timer runs outside a bypass; unknown until the unit reports it, or while a timer runs and the bypass state is unknown |
 | Regeneration pending tonight | | |
 | Aqua-Sensor auto rinse | | Aqua-Sensor units only, diagnostic |
 | Over-regenerating | problem | Cycles more than twice as often as capacity and usage justify |
@@ -71,7 +71,7 @@ Units in the table are what the softener reports. The volume, duration, flow, ti
 | Entity | Type | What it does |
 |---|---|---|
 | Away mode | switch | Vacation mode on or off |
-| Bypass | switch | Turns a permanent bypass on or off. Reads on during either kind of bypass; attributes `mode` (`permanent` or `timed`) and `minutes_remaining` (timed only). While bypassed the house receives unsoftened water |
+| Bypass | switch | Turns a permanent bypass on or off; off also ends a timed one. Reads on during either kind of bypass; attributes `mode` (`permanent` or `timed`) and `minutes_remaining` (timed only, as of the unit's last report). After a command it shows the commanded state for up to 5 minutes, until the unit reports it. While bypassed the house receives unsoftened water |
 | Salt level | number | Tell the unit how full the tank is after a refill: 0, 25, 50, 75 or 100 % |
 | Regenerate now | button | Starts a cycle immediately. Uses salt and backwash water |
 | Schedule regeneration | button | Regenerates at the next scheduled time |
@@ -93,7 +93,7 @@ Bypass for a fixed number of minutes, after which the unit returns to softening 
 | Field | Required | Description |
 |---|---|---|
 | `serial_number` | yes | The softener's serial, e.g. `GBX1-0000AA000W000000000` |
-| `duration` | yes | 30, 60, 90, 120 or 180 minutes, the lengths the app offers; default 30. The softener ignores any other length, so the action refuses one |
+| `duration` | yes | 30, 60, 90, 120 or 180 minutes, the lengths the app offers. The action editor preselects 30; a YAML or REST call must give it. The softener ignores other lengths (15, 45 and 240 tested on a GBX2), so the action refuses them, and a part minute such as 30.5 |
 
 #### `culligan_azure.set_clock`
 
@@ -143,7 +143,7 @@ Counter resets from a firmware reflash are detected and skipped. History is stor
 
 - Cloud only. The hardware offers no local interface; the integration depends on Culligan's API.
 - `total_capacity` is read as gallons per cycle, which fits the observed values; Culligan documents no unit. If it is grains, the expected-interval figure scales, and the actual-vs-expected comparison keeps its shape.
-- Bypass state is the `actual_state_dealer_bypass` datapoint as the cloud reports it, read on the poll after each command.
+- Bypass state is read from `valve_position_1` (5) and `unit_status_tank_1` (6), which must agree when both are reported. `actual_state_dealer_bypass` counts when set; it stays 0 through a bypass set from the app, so its 0 proves nothing. The unit reports a change about one poll after a command, and a timed countdown can lag the app by several minutes.
 - Capacity remaining needs an Aqua-Sensor. Without one the controller's derived capacity is 0 and the datapoint reads negative (-515 gal on the test unit), so the entity is not created on such a unit.
 - The clock is write-only. No datapoint reports the controller's current time; a clock change is invisible until the device next powers up.
 - Timestamps are the controller's. Last and next regeneration are stamped by the controller clock, so they are only as right as that clock is.
