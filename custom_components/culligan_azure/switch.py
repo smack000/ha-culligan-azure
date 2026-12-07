@@ -69,7 +69,7 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
 
     Bypass is three separate commands rather than one boolean:
       bypass.permanent.on {}          -- no timer
-      bypass.timed.on {"duration": N} -- minutes; use the set_bypass_timed service
+      bypass.timed.on {"duration": N} -- 30/60/90/120/180; the bypass_timed action
       bypass.off {}                   -- cancels either
     This switch models permanent-on/off. Timed bypass is a service because a
     duration cannot be expressed through a switch. The switch reads on during

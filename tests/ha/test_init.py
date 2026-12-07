@@ -5,6 +5,7 @@ import logging
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import UnitOfVolume
 from homeassistant.exceptions import ServiceValidationError
@@ -290,6 +291,39 @@ async def test_bypass_reaches_the_api_for_a_known_serial(hass, config_entry):
             blocking=True,
         )
     bypass.assert_awaited_once_with(SERIAL, 60)
+
+
+@pytest.mark.parametrize("duration", [45, 1, 1440])
+async def test_a_length_the_app_does_not_offer_is_refused(hass, config_entry, duration):
+    """A GBX2 never started a 45-minute bypass the cloud accepted, so the action
+    refuses it rather than report success for something that will not happen."""
+    await _setup(hass, config_entry)
+
+    with patch(BYPASS, return_value="ok") as bypass, pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            "bypass_timed",
+            {"serial_number": SERIAL, "duration": duration},
+            blocking=True,
+        )
+    bypass.assert_not_awaited()
+
+
+async def test_the_select_sends_its_length_as_a_number(hass, config_entry):
+    """The duration select hands the action a string."""
+    await _setup(hass, config_entry)
+
+    with (
+        patch(BYPASS, return_value="ok") as bypass,
+        patch(DEVICES, return_value=[DEVICE]),
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "bypass_timed",
+            {"serial_number": SERIAL, "duration": "90"},
+            blocking=True,
+        )
+    bypass.assert_awaited_once_with(SERIAL, 90)
 
 
 async def test_an_unknown_serial_is_a_validation_error(hass, config_entry):

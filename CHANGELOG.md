@@ -8,6 +8,7 @@ All notable changes to this integration are recorded here. The format follows [K
 
 - The Bypass switch reads the bypass the unit is in. It read `actual_state_dealer_bypass`, which stays 0 through a bypass set from the app; it now reads `valve_position_1` (5) and `unit_status_tank_1` (6), measured on a GBX2. It reads on during a timed bypass too, with `mode` and `minutes_remaining` attributes.
 - Regenerating no longer reads on during a bypass, and Regeneration time remaining reads 0 instead of the bypass timer or 4294967295.
+- The `bypass_timed` action takes only the lengths the app offers, 30, 60, 90, 120 or 180 minutes, from a list. The softener ignores any other length although the cloud accepts it, so the action used to report success for a bypass that never started; it now refuses the call.
 
 ## [0.3.5] - 2026-12-03
 

@@ -93,7 +93,7 @@ Bypass for a fixed number of minutes, after which the unit returns to softening 
 | Field | Required | Description |
 |---|---|---|
 | `serial_number` | yes | The softener's serial, e.g. `GBX1-0000AA000W000000000` |
-| `duration` | yes | Minutes, 1 to 1440; default 30. The app offers 30, 60, 90, 120 or 180 |
+| `duration` | yes | 30, 60, 90, 120 or 180 minutes, the lengths the app offers; default 30. The softener ignores any other length, so the action refuses one |
 
 #### `culligan_azure.set_clock`
 

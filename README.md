@@ -62,7 +62,7 @@ Reconfigure changes the password or corrects the email of the same account.
 | button | Regenerate now, Schedule regeneration | Regenerate immediately or at the next scheduled time. |
 | button | Refresh telemetry | Asks the unit to push fresh readings. |
 | button | Sync controller clock | Sets the controller clock to Home Assistant's time (admin). |
-| action | `culligan_azure.bypass_timed` | Bypass for 1 to 1440 minutes, then return to softening. |
+| action | `culligan_azure.bypass_timed` | Bypass for 30, 60, 90, 120 or 180 minutes, then return to softening. |
 | action | `culligan_azure.set_clock` | Sets the controller clock (admin). |
 | repair | The controller clock is wrong | Fix sets the clock. |
 

@@ -178,7 +178,7 @@ These fields are stamped by the controller clock, which on that unit was 2.7 yea
 
 The app's UI sends `salt.set` only at 25/50/75/100.
 
-The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. The integration models bypass as a switch plus a timed action.
+The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. A duration the app does not offer is accepted by the cloud and ignored by the unit: on a GBX2, `{"duration": 45}` never started, twice, while 30 and 60 started within about two minutes. `bypass.off` cancels a timed bypass as well as a permanent one. The integration models bypass as a switch plus a timed action.
 
 #### Bypass state
 
