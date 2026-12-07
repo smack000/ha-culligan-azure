@@ -4,6 +4,11 @@ All notable changes to this integration are recorded here. The format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Home Assistant 2026.9.0. The integration imports probatio, the schema library Home Assistant replaced voluptuous with in 2026.9, instead of relying on Home Assistant aliasing `voluptuous` to it at startup.
+- Tests run against Home Assistant 2026.10.4 (pytest-homeassistant-custom-component 0.13.375), and look devices up with `async_get_devices` and `async_get_device_by_identifier`; `async_get_device` raises there.
+
 ### Fixed
 
 - The Bypass switch reads the bypass the unit is in. It read `actual_state_dealer_bypass`, which stays 0 through a bypass set from the app; it now reads `valve_position_1` (5) and `unit_status_tank_1` (6), measured on a GBX2. It reads on during a timed bypass too, with `mode` and `minutes_remaining` attributes.
