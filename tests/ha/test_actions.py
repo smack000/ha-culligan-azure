@@ -348,11 +348,16 @@ async def test_a_command_the_unit_never_acts_on_stops_showing(
         await hass.services.async_call(
             "switch", "turn_off", {"entity_id": "switch.softener_bypass"}, blocking=True
         )
-    assert hass.states.get("switch.softener_bypass").state == "off"
+    switch = hass.states.get("switch.softener_bypass")
+    assert switch.state == "off"
+    # The unit's last report still describes the bypass; off shows none.
+    assert switch.attributes["mode"] is None
 
     freezer.tick(timedelta(minutes=6))
     await _refresh(hass, config_entry, [BYPASSED])
-    assert hass.states.get("switch.softener_bypass").state == "on"
+    switch = hass.states.get("switch.softener_bypass")
+    assert switch.state == "on"
+    assert switch.attributes["mode"] == "permanent"
 
 
 async def test_a_refused_bypass_command_shows_the_real_state(hass, config_entry):

@@ -108,6 +108,10 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        if self.is_on is False:
+            # Showing a turn-off the unit has not reported yet: its last
+            # report still describes the bypass being ended.
+            return {"mode": None, "minutes_remaining": None}
         return {
             "mode": bypass_mode(self.datapoints),
             "minutes_remaining": whole(bypass_minutes_remaining(self.datapoints)),
