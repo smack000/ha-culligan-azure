@@ -266,7 +266,7 @@
         },
         "duration": {
           "name": "Duration",
-          "description": "How long to bypass. These are the lengths the app offers; the softener ignores any other."
+          "description": "How long to bypass. These are the lengths the app offers, and the softener ignores any other."
         }
       }
     },

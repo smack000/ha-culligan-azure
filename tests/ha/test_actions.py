@@ -287,8 +287,10 @@ async def test_regeneration_stays_open_to_a_household_member(hass, config_entry)
     command.assert_awaited_once()
 
 
+# The bypass readings were measured on a GBX2, so these run on one.
 IN_SERVICE = {
     **DEVICE,
+    "model": "gbx2",
     "properties": {
         **DEVICE["properties"],
         "valve_position_1": 0,
@@ -298,7 +300,7 @@ IN_SERVICE = {
     },
 }
 BYPASSED = {
-    **DEVICE,
+    **IN_SERVICE,
     "properties": {
         **IN_SERVICE["properties"],
         "valve_position_1": 5,
@@ -350,7 +352,7 @@ async def test_a_command_the_unit_never_acts_on_stops_showing(
         )
     switch = hass.states.get("switch.softener_bypass")
     assert switch.state == "off"
-    # The unit's last report still describes the bypass; off shows none.
+    # The unit's last report still describes the bypass, but off shows none.
     assert switch.attributes["mode"] is None
 
     freezer.tick(timedelta(minutes=6))

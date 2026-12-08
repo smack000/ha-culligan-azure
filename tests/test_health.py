@@ -195,6 +195,53 @@ def test_bypass_readings(datapoints, bypassed, mode, minutes, regen):
     assert health.regen_minutes_remaining(datapoints) == regen
 
 
+@pytest.mark.parametrize(
+    ("device", "measured"),
+    [
+        ({"model": "gbx2", "serialNumber": "GBX2-0000"}, True),
+        ({"model": "GBX2"}, True),
+        # The serial's prefix when the registry gives no model.
+        ({"serialNumber": "GBX2-0000"}, True),
+        ({"model": "gbx1", "serialNumber": "GBX1-0000"}, False),
+        ({"model": "GBX", "serialNumber": "GBX0001234"}, False),
+        ({}, False),
+    ],
+)
+def test_only_a_gbx2_has_measured_bypass_readings(device, measured):
+    assert health.bypass_measured(device) is measured
+
+
+@pytest.mark.parametrize(
+    ("datapoints", "bypassed", "regen"),
+    [
+        # The old reading where the GBX2 readings have nothing to add.
+        ({"actual_state_dealer_bypass": 1}, True, None),
+        ({"actual_state_dealer_bypass": 0, "time_rem_in_position": 12}, False, 12),
+        (IN_SERVICE, False, 0),
+        # Falls through to the GBX2 readings when they show a bypass.
+        (TIMED_BYPASS, True, 0),
+        ({"valve_position_1": 5, "unit_status_tank_1": 6}, True, None),
+        ({"time_rem_in_position": 4294967295}, None, 0),
+        ({}, None, None),
+    ],
+)
+def test_the_gbx1_path(datapoints, bypassed, regen):
+    assert health.bypassed_on(datapoints, measured=False) is bypassed
+    assert health.regen_minutes_on(datapoints, measured=False) == regen
+
+
+def test_a_gbx2_takes_only_the_measured_readings():
+    flag_only = {"actual_state_dealer_bypass": 0, "time_rem_in_position": 12}
+    assert health.bypassed_on(flag_only, measured=True) is None
+    assert health.regen_minutes_on(flag_only, measured=True) is None
+
+
+def test_the_dealer_flag_reading_kept_for_other_models():
+    assert health.dealer_flag_bypassed({"actual_state_dealer_bypass": 1}) is True
+    assert health.dealer_flag_bypassed({"actual_state_dealer_bypass": "0"}) is False
+    assert health.dealer_flag_bypassed({"valve_position_1": 5}) is None
+
+
 def test_one_valve_reading_is_enough_when_it_is_the_only_one():
     assert health.is_bypassed({"valve_position_1": "5"}) is True
     assert health.is_bypassed({"unit_status_tank_1": 6}) is True

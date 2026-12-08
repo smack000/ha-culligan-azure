@@ -167,7 +167,7 @@ A scheduled ("overnight") regeneration was triggered from the app, then an immed
     type 1 = IMMEDIATE regeneration   -> trigger code 10, starts the cycle now
     type 2 = SCHEDULED/delayed regen  -> trigger code 11
 
-`time_rem_in_position` counts minutes remaining during a cycle and is 0 in service. It also times a bypass; see Bypass state below.
+`time_rem_in_position` counts minutes remaining during a cycle and is 0 in service. It also times a bypass (see Bypass state below).
 
 `next_regen_date_time` did not change when the scheduled regeneration was set, and the date fields read years in the past while a regeneration had completed minutes earlier:
 
@@ -178,7 +178,7 @@ These fields are stamped by the controller clock, which on that unit was 2.7 yea
 
 The app's UI sends `salt.set` only at 25/50/75/100.
 
-The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. A duration the app does not offer is accepted by the cloud and ignored by the unit: on a GBX2, 15, 45 (twice) and 240 never started, while 30 and 60 started within about two minutes. `bypass.off` cancels a timed bypass as well as a permanent one. The integration models bypass as a switch plus a timed action.
+The bypass family is three verbs rather than one boolean: `bypass.timed.on` takes a duration, `bypass.permanent.on` does not, and `bypass.off` cancels either. A duration the app does not offer is accepted by the cloud and ignored by the unit: on a GBX2, 15, 45 (twice), and 240 never started, while 30 and 60 started within about two minutes. `bypass.off` cancels a timed bypass as well as a permanent one. The integration models bypass as a switch plus a timed action.
 
 #### Bypass state
 
@@ -191,7 +191,7 @@ Measured on a GBX2 (firmware V2.61), 2026-12-07. Bypass was switched from the Cu
 
 Nothing else changed apart from `flash_count` and `rssi`. `actual_state_dealer_bypass` stayed 0 in all three, so it does not show a bypass set from the app.
 
-`time_rem_in_position` times whichever position the valve holds: minutes left of a timed bypass, 0xFFFFFFFF (no end) through a permanent one, minutes left of a regeneration cycle. Read on its own it shows a bypass as a regeneration, so the integration reads bypass from `valve_position_1` and `unit_status_tank_1` first. A regeneration's valve position and unit status have not been captured yet.
+`time_rem_in_position` times whichever position the valve holds: minutes left of a timed bypass, 0xFFFFFFFF (no end) through a permanent one, or minutes left of a regeneration cycle. Read on its own it shows a bypass as a regeneration, so the integration reads bypass from `valve_position_1` and `unit_status_tank_1` first. A regeneration's valve position and unit status have not been captured yet.
 
 Related field names found alongside these:
 

@@ -18,7 +18,7 @@ from .health import (
     as_number,
     bypass_minutes_remaining,
     bypass_mode,
-    is_bypassed,
+    bypassed_on,
     whole,
 )
 
@@ -27,7 +27,7 @@ PARALLEL_UPDATES = 1
 
 # How long the bypass switch shows the state just commanded before the unit has
 # reported it. On a GBX2 each command showed by the next poll, about two
-# minutes; the unit reports nothing sooner.
+# minutes later. The unit reports nothing sooner.
 PENDING_FOR = timedelta(minutes=5)
 
 
@@ -78,11 +78,11 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
 
     Bypass is three separate commands rather than one boolean:
       bypass.permanent.on {}          -- no timer
-      bypass.timed.on {"duration": N} -- 30/60/90/120/180; the bypass_timed action
+      bypass.timed.on {"duration": N} -- 30/60/90/120/180, the bypass_timed action
       bypass.off {}                   -- cancels either
     This switch models permanent-on/off. Timed bypass is a service because a
     duration cannot be expressed through a switch. The switch reads on during
-    either kind; its attributes say which, and the minutes left of a timed one.
+    either kind. Its attributes say which, and the minutes left of a timed one.
 
     WARNING: while bypassed the house receives UNSOFTENED water.
     """
@@ -98,13 +98,21 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
         self._pending: tuple[bool, datetime] | None = None
 
     @property
-    def is_on(self) -> bool | None:
+    def _measured(self) -> bool:
+        return bool(self.health.get("bypass_measured"))
+
+    def _reported(self) -> bool | None:
         # On for a timed bypass too, though turning the switch on starts a
-        # permanent one. health.is_bypassed has the readings; unknown, not off,
-        # when the unit reports none of them.
+        # permanent one. Any model but a GBX2 takes the GBX1 path (see
+        # health.py). Unknown, not off, when the unit reports none of the
+        # readings.
+        return bypassed_on(self.datapoints, self._measured)
+
+    @property
+    def is_on(self) -> bool | None:
         if self._pending is not None and dt_util.utcnow() < self._pending[1]:
             return self._pending[0]
-        return is_bypassed(self.datapoints)
+        return self._reported()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -121,8 +129,7 @@ class CulliganBypassSwitch(CulliganEntity, SwitchEntity):
     def _handle_coordinator_update(self) -> None:
         # The unit has caught up, or it never will.
         if self._pending is not None and (
-            is_bypassed(self.datapoints) is self._pending[0]
-            or dt_util.utcnow() >= self._pending[1]
+            self._reported() is self._pending[0] or dt_util.utcnow() >= self._pending[1]
         ):
             self._pending = None
         super()._handle_coordinator_update()

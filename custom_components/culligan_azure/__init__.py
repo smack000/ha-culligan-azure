@@ -76,7 +76,8 @@ BYPASS_TIMED_SCHEMA = vol.Schema(
     {
         vol.Required("serial_number"): cv.string,
         # The unit ignores any other length: 45 was accepted by the cloud and
-        # never started, twice, on a GBX2. A schema error says so; silence does not.
+        # never started, twice, on a GBX2. A schema error tells the caller,
+        # where silence would not.
         vol.Required("duration"): vol.All(_whole_minutes, vol.In(BYPASS_DURATIONS)),
     }
 )
@@ -189,8 +190,8 @@ def _register_services(hass: HomeAssistant) -> None:
         """Bypass for a fixed number of minutes.
 
         Exposed as a service rather than an entity because a duration cannot be
-        expressed through a switch. Only the app's lengths are accepted; see
-        BYPASS_DURATIONS.
+        expressed through a switch. Only the lengths in BYPASS_DURATIONS, the
+        ones the app offers, are accepted.
         """
         serial = call.data["serial_number"]
         coord = _find_coordinator(serial)

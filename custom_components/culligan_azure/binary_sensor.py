@@ -6,8 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-# BinarySensorDeviceClass is listed in the package's __all__ from 2026.11 only;
-# the import itself works from 2026.9, and binary_sensor.const does not exist
+# BinarySensorDeviceClass is only listed in the package's __all__ from 2026.11.
+# The import itself works from 2026.9, and binary_sensor.const does not exist
 # there. Drop the ignore once the minimum is 2026.11.
 from homeassistant.components.binary_sensor import (  # type: ignore[attr-defined,unused-ignore]
     BinarySensorDeviceClass,
@@ -22,7 +22,19 @@ from .capabilities import Capability
 from .coordinator import CulliganConfigEntry, CulliganCoordinator
 from .discovery import async_add_capability_entities
 from .entity import CulliganEntity
-from .health import as_number, regen_minutes_remaining
+from .health import as_number, regen_minutes_on
+
+
+def _regenerating(dp: dict[str, Any], h: dict[str, Any]) -> bool | None:
+    """On while a regeneration cycle runs. Absent means unknown, as everywhere
+    else here, not "not running".
+
+    time_rem_in_position counts down while a cycle runs, and also while a
+    bypass runs, so regen_minutes_on leaves the bypass out. On any model but a
+    GBX2 it takes the GBX1 path (see health.py).
+    """
+    minutes = regen_minutes_on(dp, bool(h.get("bypass_measured")))
+    return None if minutes is None else minutes > 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,12 +88,7 @@ BINARY_SENSORS: tuple[CulliganBinaryDescription, ...] = (
     CulliganBinaryDescription(
         key="regenerating",
         translation_key="regenerating",
-        # time_rem_in_position counts down while a cycle runs, and also while a
-        # bypass runs; regen_minutes_remaining leaves the bypass out.
-        # Absent means unknown, as everywhere else here, not "not running".
-        value_fn=lambda dp, _h, _e: (
-            None if (v := regen_minutes_remaining(dp)) is None else v > 0
-        ),
+        value_fn=lambda dp, h, _e: _regenerating(dp, h),
     ),
     CulliganBinaryDescription(
         key="aquasensor_auto_rinse",
