@@ -774,6 +774,31 @@ async def test_a_quick_reversal_is_not_cleared_by_the_report_before_it(
     assert hass.states.get(SWITCH).state == "on"
 
 
+async def test_a_new_app_bypass_after_queued_off_is_ended_before_timed_start(
+    hass, config_entry
+):
+    """An old Off cannot prove the app's newer permanent bypass will end."""
+    await _setup(hass, config_entry, devices=[IN_SERVICE])
+    sent, off, permanent, timed = _sent_in_order()
+    with (
+        patch(GAP, 0),
+        patch(BYPASS_OFF, off),
+        patch(BYPASS_ON, permanent),
+        patch(BYPASS_TIMED, timed),
+        patch(DEVICES, return_value=[IN_SERVICE]),
+    ):
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": SWITCH}, blocking=True
+        )
+        await hass.services.async_call(
+            "switch", "turn_off", {"entity_id": SWITCH}, blocking=True
+        )
+        await _refresh(hass, config_entry, [IN_SERVICE])
+        await _refresh(hass, config_entry, [BYPASSED])
+        await _timed_bypass(hass)
+    assert sent == ["permanent", "off", "off", "timed"]
+
+
 async def test_a_refused_timed_bypass_puts_back_the_pending_command(hass, config_entry):
     await _setup(hass, config_entry, devices=[TIMED])
     with patch(BYPASS_OFF, return_value="CC"), patch(DEVICES, return_value=[TIMED]):
@@ -1224,6 +1249,37 @@ async def test_a_report_from_before_a_start_does_not_end_it(
             "switch", "turn_on", {"entity_id": SWITCH}, blocking=True
         )
     assert sent == ["off", "permanent", "permanent"]
+
+
+async def test_a_new_timed_report_after_off_conflicts_with_pending_permanent(
+    hass, config_entry
+):
+    """A fresh timed bypass from the app after the conversion's off is not
+    the old timed report that was present when permanent was requested.
+    """
+    await _setup(hass, config_entry, devices=[TIMED])
+    sent, off, permanent, _timed = _sent_in_order()
+    with (
+        patch(GAP, 0),
+        patch(BYPASS_OFF, off),
+        patch(BYPASS_ON, permanent),
+        patch(DEVICES, return_value=[TIMED]),
+    ):
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": SWITCH}, blocking=True
+        )
+    await _refresh(hass, config_entry, [IN_SERVICE])
+    await _refresh(hass, config_entry, [TIMED])
+    with (
+        patch(GAP, 0),
+        patch(BYPASS_OFF, off),
+        patch(BYPASS_ON, permanent),
+        patch(DEVICES, return_value=[TIMED]),
+    ):
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": SWITCH}, blocking=True
+        )
+    assert sent == ["off", "permanent", "off", "permanent"]
 
 
 async def test_a_start_not_yet_reported_is_not_ended_first(hass, config_entry):
